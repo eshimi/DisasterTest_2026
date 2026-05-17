@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}中上級者認定テスト{% endblock %}</title>
+  <link href="/static/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #1a3a5c;
+      --accent: #e85d1a;
+      --success: #1a6e3c;
+      --bg-light: #f4f6f9;
+    }
+    body { background: var(--bg-light); font-family: 'Segoe UI', 'Yu Gothic', sans-serif; }
+    .navbar { background: var(--primary) !important; }
+    .navbar-brand { font-weight: 700; letter-spacing: .05em; }
+    .card { border: none; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+    .badge-cert-S { background: #1a6e3c; }
+    .badge-cert-A { background: #1a4e8c; }
+    .badge-cert-B { background: #5a7a1a; }
+    .badge-cert-C { background: #8c2a1a; }
+    .score-bar-track { background: #dee2e6; border-radius: 6px; height: 12px; }
+    .score-bar-fill { height: 12px; border-radius: 6px; transition: width .6s ease; }
+    .question-card { border-left: 4px solid var(--primary); }
+    .footer-bar { background: var(--primary); color: #aab; font-size: .8rem; padding: .7rem 0; margin-top: 3rem; }
+  </style>
+  {% block extra_head %}{% endblock %}
+  <style>
+    @media print {
+      .navbar, .footer-bar, a.btn { display: none !important; }
+      .card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
+      body { background: #fff !important; }
+    }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark navbar-expand-lg">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="bi bi-shield-check me-2"></i>中上級者認定テスト</a>
+    <div class="ms-auto d-flex gap-2">
+      <span class="btn btn-sm btn-outline-light disabled" style="opacity:.4;cursor:not-allowed;pointer-events:none"><i class="bi bi-clipboard-plus me-1"></i>試験登録</span>
+      <a href="/exam/list" class="btn btn-sm btn-outline-light"><i class="bi bi-archive me-1"></i>試験一覧</a>
+      <a href="/sessions" class="btn btn-sm btn-light fw-bold" style="color:var(--primary)"><i class="bi bi-collection me-1"></i>採点結果</a>
+    </div>
+  </div>
+</nav>
+<div class="container py-4">
+  {% block content %}{% endblock %}
+</div>
+<div class="footer-bar text-center">
+  &copy; 中上級者認定テスト　— Powered by Claude AI
+</div>
+<script src="/static/js/bootstrap.bundle.min.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

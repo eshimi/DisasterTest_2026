@@ -1,0 +1,34 @@
+# 採点結果・アップロード（個人情報を含む）
+results/
+uploads/
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
+*.pyo
+
+# 生成済みファイル
+*.docx
+generate_spec.py
+中上級者認定テスト_採点AIシステム仕様書.docx
+
+# 一時ファイル
+tmp_*
+
+# 環境変数
+.env
+.env.*
+
+# 試験問題ソースExcel（JSONのみコミット対象）
+exams/*/source.xlsx
+
+# IDE
+.vscode/
+.idea/
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# OS
+.DS_Store

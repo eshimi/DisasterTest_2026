@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}{{ examinee.name }} 採点レポート{% endblock %}
+
+{% block extra_head %}
+<style>
+.comp-bar-track { background:#e9ecef; border-radius:6px; height:16px; }
+.comp-bar-fill  { height:16px; border-radius:6px; transition:width .7s ease; }
+.question-card  { border-left:4px solid var(--primary); }
+.comp-badge     { font-size:.72rem; padding:.25em .6em; border-radius:4px; }
+.scene-header   { background:linear-gradient(90deg,var(--primary) 0%,#2a5a8c 100%); color:#fff; border-radius:8px 8px 0 0; }
+.scene-score-box{ border:2px solid var(--primary); border-radius:10px; }
+.overall-box    { background:#f0f4f8; border-left:5px solid var(--primary); border-radius:6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+{# ── ヘッダー ── #}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="fw-bold mb-0" style="color:var(--primary)"><i class="bi bi-person-badge me-2"></i>個人採点レポート</h2>
+    <p class="text-muted small mb-0">採点日: {{ now }}</p>
+  </div>
+  <div>
+    <a href="/results/{{ session_id }}" class="btn btn-outline-secondary btn-sm me-2">
+      <i class="bi bi-arrow-left me-1"></i>一覧に戻る
+    </a>
+    <a href="/report/{{ session_id }}/{{ examinee.id }}/download" class="btn btn-sm text-white me-1" style="background:var(--primary)">
+      <i class="bi bi-file-word me-1"></i>Word DL
+    </a>
+    <button class="btn btn-sm btn-outline-danger" id="pdfDlBtn"
+        onclick="downloadPDF('{{ session_id }}','{{ examinee.id }}','{{ examinee.name }}')">
+      <i class="bi bi-file-pdf me-1"></i>PDF DL
+    </button>
+  </div>
+</div>
+
+{# ── お礼文 ── #}
+<div class="card mb-4">
+  <div class="card-body px-4 py-4">
+    <p class="mb-2" style="color:var(--primary);font-weight:600;font-size:1rem;">{{ examinee.id | mask_id }} 様</p>
+    <p class="mb-2 small lh-lg">この度は、中上級者認定テストにご参加いただき、誠にありがとうございます。</p>
+    <p class="mb-2 small lh-lg">以下に採点結果をお届けいたします。{% if examinee.percentage >= 100 %}今回の結果は目標水準を大きく上回る優秀な成績であり、災害対策員として組織を牽引するリーダーとしての一層のご活躍を期待しております。{% elif examinee.percentage >= 80 %}今回の結果は高い水準を示しており、引き続き災害対策員としての知識・判断力をさらに磨かれ、現場でのご活躍を期待しております。{% elif examinee.percentage >= 60 %}今回の結果を踏まえ、さらなる研鑽を積まれ、災害対策員として現場でご活躍いただけることを期待しております。{% else %}今回の結果を次へのステップとして捉え、今後の取り組みを通じて災害対策員としての実力を高めていただけることを期待しております。{% endif %}本レポートが今後の業務における学びや成長の一助となれば幸いです。</p>
+    <p class="mb-0 small lh-lg">引き続きご支援のほど、よろしくお願い申し上げます。</p>
+  </div>
+</div>
+
+{# ── 受験者情報 + 総合スコア ── #}
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="row align-items-center">
+      <div class="col-md-4">
+        <table class="table table-sm mb-0">
+          <tr><th style="width:6rem;color:var(--primary)">氏名</th><td class="fw-bold fs-5">{{ examinee.id | mask_id }}</td></tr>
+          <tr><th style="color:var(--primary)">グループID</th><td>{{ examinee.department }}</td></tr>
+          <tr><th style="color:var(--primary)">ジャンル</th><td><span class="badge bg-secondary">{{ examinee.genre or '未設定' }}</span></td></tr>
+          <tr><th style="color:var(--primary)">受験者ID</th><td class="text-muted small">{{ examinee.id | mask_id_scattered }}</td></tr>
+        </table>
+      </div>
+      <div class="col-md-3 text-center border-start border-end">
+        <div class="text-muted small mb-1">総合得点</div>
+        <div class="fs-2 fw-bold" style="color:var(--primary)">{{ examinee.total_score }} <span class="text-muted fs-5 fw-normal">/ {{ examinee.total_max }}点</span></div>
+        <div class="comp-bar-track mt-2 mx-auto" style="max-width:160px">
+          <div class="comp-bar-fill" style="width:{{ [examinee.percentage, 100] | min }}%;background:var(--primary)"></div>
+        </div>
+        <small class="text-muted">得点率 {{ examinee.percentage }}%</small>
+      </div>
+      <div class="col-md-5 ps-4">
+        <div class="small fw-bold text-muted mb-2">コンピテンシー別達成率</div>
+        {% for comp in examinee.competency_cols %}
+        {% set rate = examinee.comp_rates.get(comp, 0) %}
+        {% set tot  = examinee.comp_totals.get(comp, 0) %}
+        {% set mx   = examinee.comp_max.get(comp, 0) %}
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small mb-1">
+            <span class="fw-bold">{{ comp }}</span>
+            <span class="text-muted">{{ tot }}/{{ mx }}点 ({{ rate }}%)</span>
+          </div>
+          <div class="comp-bar-track">
+            <div class="comp-bar-fill" style="width:{{ [rate, 100] | min }}%;background:{% if rate >= 75 %}var(--success){% elif rate >= 50 %}#5a7a1a{% else %}#8c2a1a{% endif %}"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── シーン別得点 ── #}
+{% if scene_scores %}
+<div class="card mb-4">
+  <div class="card-header fw-bold py-2" style="background:#e8eef5;color:var(--primary)">
+    <i class="bi bi-layers me-2"></i>シーン別得点
+  </div>
+  <div class="card-body">
+    <div class="row g-3 justify-content-center">
+      {% for scene in scene_order %}
+      {% if scene in scene_scores %}
+      {% set ss = scene_scores[scene] %}
+      {% set color = 'var(--success)' if ss.pct >= 75 else ('#8c6e1a' if ss.pct >= 50 else '#8c2a1a') %}
+      <div class="col-md-4">
+        <div class="scene-score-box p-3 h-100">
+          <div class="fw-bold text-center mb-1" style="color:var(--primary)">{{ scene }}</div>
+          <div class="fs-3 fw-bold text-center" style="color:{{ color }}">{{ ss.total }}<span class="fs-6 text-muted fw-normal"> / {{ ss.max }}点</span></div>
+          <div class="comp-bar-track mt-1 mb-1 mx-auto" style="max-width:140px">
+            <div class="comp-bar-fill" style="width:{{ [ss.pct, 100] | min }}%;background:{{ color }}"></div>
+          </div>
+          <div class="text-center mb-2"><small class="text-muted">得点率 {{ ss.pct }}%</small></div>
+          <hr class="my-2">
+          {% for comp, cb in ss.comp_breakdown.items() %}
+          {% set ccolor = 'var(--success)' if cb.pct >= 75 else ('#8c6e1a' if cb.pct >= 50 else '#8c2a1a') %}
+          <div class="mb-1">
+            <div class="d-flex justify-content-between" style="font-size:.75rem">
+              <span class="fw-bold">{{ comp }}</span>
+              <span style="color:{{ ccolor }}">{{ cb.total }}/{{ cb.max }}点 ({{ cb.pct }}%)</span>
+            </div>
+            <div class="comp-bar-track" style="height:8px">
+              <div class="comp-bar-fill" style="height:8px;width:{{ [cb.pct, 100] | min }}%;background:{{ ccolor }}"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ── ジャンル内比較 ── #}
+{% if genre_stats %}
+<div class="card mb-4">
+  <div class="card-header fw-bold py-2" style="background:#e8eef5;color:var(--primary)">
+    <i class="bi bi-people me-2"></i>ジャンル内比較（{{ examinee.genre }}）
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-4 text-center">
+        <div class="text-muted small">ジャンル内順位</div>
+        <div class="fs-3 fw-bold" style="color:var(--primary)">{{ genre_stats.rank }} <span class="fs-6 text-muted">/ {{ genre_stats.total }}名</span></div>
+      </div>
+      <div class="col-md-4 text-center border-start border-end">
+        <div class="text-muted small">ジャンル平均</div>
+        <div class="fs-3 fw-bold">{{ genre_stats.avg }}%</div>
+      </div>
+      <div class="col-md-4 text-center">
+        <div class="text-muted small">平均との差</div>
+        {% set diff = (examinee.percentage - genre_stats.avg) | round(1) %}
+        <div class="fs-3 fw-bold {% if diff >= 0 %}text-success{% else %}text-danger{% endif %}">
+          {% if diff >= 0 %}+{% endif %}{{ diff }}%
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{# ── 総合評価 ── #}
+{% if overall_comment %}
+<div class="overall-box p-3 mb-4">
+  <div class="fw-bold mb-2" style="color:var(--primary)"><i class="bi bi-star-fill me-2"></i>総合評価</div>
+  {% for para in overall_comment.split('\n\n') %}
+  {% if para.strip() %}
+  <p class="small mb-2">{{ para.strip() }}</p>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ── シーン別・問題別採点結果 ── #}
+<h5 class="fw-bold mb-3" style="color:var(--primary)"><i class="bi bi-journal-text me-2"></i>問題別採点結果</h5>
+
+{% set q_counter = namespace(n=0) %}
+{% for scene in scene_order %}
+{% if scene in answers_by_scene %}
+{% set scene_answers = answers_by_scene[scene] %}
+{% set ss = scene_scores.get(scene, {'total': 0, 'max': 0, 'pct': 0}) %}
+{% set s_total = ss.total %}
+{% set s_max   = ss.max %}
+{% set s_pct   = ss.pct | round(0) | int %}
+
+<div class="mb-4">
+  <div class="scene-header px-3 py-2 d-flex justify-content-between align-items-center mb-0">
+    <span class="fw-bold"><i class="bi bi-layers me-2"></i>{{ scene }}</span>
+    <span class="fw-bold">{{ s_total }} / {{ s_max }}点 ({{ s_pct }}%)</span>
+  </div>
+
+  {% for ans in scene_answers %}
+  {% set q_counter.n = q_counter.n + 1 %}
+  {% set total_q = ans.competency_scores.values() | sum %}
+  {% set max_q   = ans.competencies | length * 2 %}
+  {% set pct_q   = (total_q / max_q * 100) | round(0) | int if max_q > 0 else 0 %}
+
+  <div class="card mb-2 question-card" style="border-radius:0{% if loop.last %} 0 0 8px 8px{% endif %}">
+    <div class="card-header d-flex justify-content-between align-items-center py-2" style="background:#f0f4f8">
+      <div>
+        <span class="badge bg-secondary me-1">問{{ q_counter.n }}</span>
+        <span class="badge bg-light text-dark border me-1">{{ ans.question_type }}</span>
+        <span class="fw-bold small">{{ ans.question_text | strip_comp_note }}</span>
+      </div>
+      <div class="text-end" style="min-width:100px">
+        <span class="fw-bold" style="color:{% if pct_q >= 70 %}var(--success){% elif pct_q >= 40 %}#8c6e1a{% else %}#8c2a1a{% endif %}">
+          {{ total_q }}
+        </span>
+        <span class="text-muted small"> / {{ max_q }}点</span>
+      </div>
+    </div>
+    <div class="card-body py-2">
+
+      {# 強制0点警告 #}
+      {% if ans.forced_zero %}
+      <div class="alert alert-danger py-2 px-3 mb-2 d-flex align-items-center gap-2">
+        <i class="bi bi-slash-circle-fill fs-5"></i>
+        <div><span class="fw-bold">強制0点適用</span><span class="ms-2">{{ ans.forced_zero_reason }}</span></div>
+      </div>
+      {% endif %}
+
+      {# コンピテンシー別得点 #}
+      <div class="mb-2 d-flex flex-wrap align-items-center gap-1">
+        <span class="small fw-bold text-muted me-1">コンピテンシー別得点：</span>
+        {% for comp, score in ans.competency_scores.items() %}
+        <span class="comp-badge fw-bold border"
+          style="background:{% if ans.forced_zero %}#f8d7da{% elif score >= 2 %}#d4edda{% elif score == 1 %}#fff3cd{% else %}#f8d7da{% endif %};
+                 color:{% if ans.forced_zero %}#8c2a1a{% elif score >= 2 %}#1a6e3c{% elif score == 1 %}#856404{% else %}#8c2a1a{% endif %}">
+          {{ comp }}: {{ score }}/3{% if ans.forced_zero %} ⚠{% endif %}
+        </span>
+        {% endfor %}
+      </div>
+
+      {# 受験者回答 #}
+      <div class="small text-muted fw-bold mb-1">受験者の回答</div>
+      <div class="p-2 rounded small mb-2" style="background:#f8f9fa;border:1px solid #dee2e6;min-height:2rem;white-space:pre-wrap">{{ ans.answer_text or '（無回答）' }}</div>
+
+      <div class="row g-2">
+        <div class="col-md-8">
+          {# 採点コメント #}
+          <div class="small text-muted fw-bold mb-1"><i class="bi bi-chat-left-text me-1"></i>採点コメント</div>
+          <p class="small mb-1">{{ ans.feedback }}</p>
+          {% if ans.key_points_achieved %}
+          <div class="mb-1">
+            <span class="small fw-bold text-success"><i class="bi bi-check-circle me-1"></i>良かった点 </span>
+            {% for pt in ans.key_points_achieved %}{% if pt %}
+            <span class="badge bg-success bg-opacity-10 text-success border border-success me-1">{{ pt }}</span>
+            {% endif %}{% endfor %}
+          </div>
+          {% endif %}
+          {% if ans.key_points_missed %}
+          <div>
+            <span class="small fw-bold text-danger"><i class="bi bi-x-circle me-1"></i>不足点 </span>
+            {% for pt in ans.key_points_missed %}{% if pt %}
+            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger me-1">{{ pt }}</span>
+            {% endif %}{% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        <div class="col-md-4">
+          {# 改善アドバイス #}
+          <div class="small text-muted fw-bold mb-1"><i class="bi bi-lightbulb me-1"></i>改善アドバイス</div>
+          <div class="p-2 rounded small" style="background:#fff8e8;border:1px solid #ffe0a0">
+            {{ ans.improvement_advice or '引き続き現在の取り組みを継続してください。' }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endfor %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadPDF(sessionId, examineeId, name) {
+  const btn = document.getElementById('pdfDlBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span>生成中（20秒ほどかかります）';
+  fetch(`/report/${sessionId}/${examineeId}/download/pdf`)
+    .then(r => {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    })
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `採点レポート_${name}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    })
+    .catch(e => alert('PDF生成に失敗しました: ' + e))
+    .finally(() => {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-file-pdf me-1"></i>PDF DL';
+    });
+}
+</script>
+{% endblock %}

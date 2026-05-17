@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}採点開始 | 中上級者認定テスト{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <h2 class="fw-bold mb-0" style="color:var(--primary)"><i class="bi bi-cpu me-2"></i>AI自動採点を開始する</h2>
+      <span class="btn btn-sm text-white disabled" style="background:var(--accent);opacity:.4;cursor:not-allowed;pointer-events:none">
+        <i class="bi bi-clipboard-plus me-1"></i>試験問題を事前登録
+      </span>
+    </div>
+    <p class="text-muted mb-4">受験者の回答ファイルをアップロードして採点を開始します。</p>
+
+    <!-- モード選択 -->
+    <div class="card mb-4">
+      <div class="card-header fw-bold" style="background:#e8eef5;color:var(--primary)">
+        <i class="bi bi-toggles me-2"></i>問題ファイルの指定方法
+      </div>
+      <div class="card-body pb-2">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <input type="radio" class="btn-check" name="mode" id="modePreset" value="preset"
+              {% if exams %}checked{% endif %} {% if not exams %}disabled{% endif %}>
+            <label class="btn btn-outline-primary w-100 text-start p-3" for="modePreset">
+              <i class="bi bi-archive-fill me-2"></i>
+              <span class="fw-bold d-block">登録済み試験から選ぶ</span>
+              <span class="small text-muted">事前登録した問題・採点基準を使用</span>
+            </label>
+          </div>
+          <div class="col-md-6">
+            <input type="radio" class="btn-check" name="mode" id="modeManual" value="manual" disabled>
+            <label class="btn btn-outline-secondary w-100 text-start p-3" for="modeManual"
+              style="opacity:.4;cursor:not-allowed;pointer-events:none">
+              <i class="bi bi-file-earmark-spreadsheet me-2"></i>
+              <span class="fw-bold d-block">今回ファイルをアップロード</span>
+              <span class="small text-muted">問題と回答を両方アップロード</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 登録済み試験選択（preset モード） -->
+    <div id="presetSection" class="card mb-4 {% if not exams %}d-none{% endif %}">
+      <div class="card-header fw-bold" style="background:#e8eef5;color:var(--primary)">
+        <i class="bi bi-list-ul me-2"></i>使用する試験を選択
+      </div>
+      <div class="card-body">
+        {% if exams %}
+          {% for exam in exams %}
+          <div class="form-check border rounded p-3 mb-2 {% if loop.first %}border-primary bg-primary bg-opacity-10{% endif %}" id="examCard_{{ exam.exam_id }}">
+            <input class="form-check-input exam-radio" type="radio" name="exam_choice"
+              id="exam_{{ exam.exam_id }}" value="{{ exam.exam_id }}" {% if loop.first %}checked{% endif %}>
+            <label class="form-check-label w-100" for="exam_{{ exam.exam_id }}">
+              <div class="fw-bold">{{ exam.name }}</div>
+              <div class="text-muted small">{{ exam.questions_count }}問 ／ 登録日: {{ exam.created_at }}</div>
+            </label>
+          </div>
+          {% endfor %}
+          <a href="/exam/list" class="btn btn-sm btn-link p-0">全試験を管理する <i class="bi bi-arrow-right"></i></a>
+        {% else %}
+          <div class="text-center text-muted py-3">
+            登録済みの試験がありません。
+            <a href="/exam/new">試験を登録してください</a>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 手動アップロード（manual モード） -->
+    <div id="manualSection" class="{% if exams %}d-none{% endif %}">
+      <div class="card mb-3">
+        <div class="card-body">
+          <label class="form-label fw-bold"><i class="bi bi-file-earmark-spreadsheet me-1 text-success"></i>問題・採点基準ファイル</label>
+          <input type="file" class="form-control" id="questionsFile" accept=".xlsx,.xls,.csv">
+          <div class="form-text">列: 問題ID / 問題文 / 問題種別 / 配点 / 採点基準</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 回答ファイル（共通） -->
+    <div class="card mb-4">
+      <div class="card-body">
+        <label class="form-label fw-bold"><i class="bi bi-file-earmark-spreadsheet me-1 text-primary"></i>受験者回答ファイル <span class="text-danger">*</span></label>
+        <input type="file" class="form-control" id="answersFile" accept=".xlsx,.xls,.csv">
+        <div class="form-text">列: 受験者ID / 氏名 / 所属部署 / Q1 / Q2 … （問題IDと同名の列に回答）</div>
+      </div>
+    </div>
+
+    <button class="btn btn-lg w-100 text-white fw-bold mb-2" style="background:var(--primary)" id="uploadBtn">
+      <i class="bi bi-cloud-arrow-up me-2"></i>アップロードして確認する
+    </button>
+    <div class="text-center">
+      <a href="/static/sample_questions.xlsx" class="btn btn-sm btn-link text-muted me-2">
+        <i class="bi bi-download me-1"></i>問題サンプル
+      </a>
+      <a href="/static/sample_answers.xlsx" class="btn btn-sm btn-link text-muted">
+        <i class="bi bi-download me-1"></i>回答サンプル
+      </a>
+    </div>
+
+    <!-- 列マッピング確認 -->
+    <div id="mappingSection" class="card mt-4 d-none">
+      <div class="card-header fw-bold" style="background:#e8eef5;color:var(--primary)">
+        <i class="bi bi-arrow-left-right me-2"></i>列マッピングの確認
+      </div>
+      <div class="card-body">
+        <div id="previewInfo" class="alert alert-info small mb-3"></div>
+        <div id="mappingForm" class="row g-2"></div>
+        <button class="btn text-white fw-bold mt-3 w-100" style="background:var(--accent)" id="gradeBtn">
+          <i class="bi bi-cpu me-2"></i>AI採点を開始する
+        </button>
+      </div>
+    </div>
+
+    <!-- 採点中 -->
+    <div id="progressSection" class="card mt-4 d-none">
+      <div class="card-body text-center py-5">
+        <div class="spinner-border text-primary mb-3" style="width:3rem;height:3rem"></div>
+        <h5 class="fw-bold">Claude AI が採点中です...</h5>
+        <p class="text-muted">受験者の回答を分析しています。しばらくお待ちください。</p>
+      </div>
+    </div>
+
+    <div id="errorSection" class="alert alert-danger d-none mt-3"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// モード切替
+document.querySelectorAll('input[name="mode"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const isPreset = radio.value === 'preset' && radio.checked;
+    document.getElementById('presetSection').classList.toggle('d-none', !isPreset);
+    document.getElementById('manualSection').classList.toggle('d-none', isPreset);
+  });
+});
+
+// 試験カードのハイライト
+document.querySelectorAll('.exam-radio').forEach(r => {
+  r.addEventListener('change', () => {
+    document.querySelectorAll('[id^="examCard_"]').forEach(c =>
+      c.classList.remove('border-primary','bg-primary','bg-opacity-10'));
+    document.getElementById('examCard_' + r.value)
+      ?.classList.add('border-primary','bg-primary','bg-opacity-10');
+  });
+});
+
+// URL に exam_id があれば preset モードにセット
+const urlParams = new URLSearchParams(window.location.search);
+const urlExamId = urlParams.get('exam_id');
+if (urlExamId) {
+  document.getElementById('modePreset')?.click();
+  const radio = document.getElementById('exam_' + urlExamId);
+  if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change')); }
+}
+
+let sessionId = null;
+let uploadData = null;
+
+document.getElementById('uploadBtn').addEventListener('click', async () => {
+  const mode = document.querySelector('input[name="mode"]:checked')?.value || 'manual';
+  const aFile = document.getElementById('answersFile').files[0];
+  if (!aFile) { showError('回答ファイルを選択してください。'); return; }
+
+  const fd = new FormData();
+  fd.append('answers_file', aFile);
+
+  if (mode === 'preset') {
+    const examRadio = document.querySelector('input[name="exam_choice"]:checked');
+    if (!examRadio) { showError('試験を選択してください。'); return; }
+    fd.append('exam_id', examRadio.value);
+  } else {
+    const qFile = document.getElementById('questionsFile')?.files[0];
+    if (!qFile) { showError('問題ファイルを選択してください。'); return; }
+    fd.append('questions_file', qFile);
+  }
+
+  setLoading(true);
+  try {
+    const res = await fetch('/upload', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) { showError(data.error); return; }
+    sessionId = data.session_id;
+    uploadData = data;
+    showMapping(data);
+    hideError();
+  } catch(e) {
+    showError('通信エラー: ' + e.message);
+  } finally {
+    setLoading(false);
+  }
+});
+
+function showMapping(data) {
+  const info = document.getElementById('previewInfo');
+  const examLabel = data.exam_name ? `「${data.exam_name}」` : '';
+  info.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i>` +
+    `試験${examLabel}：問題数 <strong>${data.questions_count}</strong>件、受験者数 <strong>${data.examinees_count}</strong>名を読み込みました。`;
+
+  // preset モードで登録済みマッピングがある場合はフォームを簡略表示
+  const hasSavedMapping = data.mode === 'preset' && data.column_mapping && Object.keys(data.column_mapping).length > 0;
+  const mf = document.getElementById('mappingForm');
+
+  if (hasSavedMapping) {
+    mf.innerHTML = `<div class="col-12">
+      <div class="alert alert-success py-2 small mb-0">
+        <i class="bi bi-check2-circle me-1"></i>
+        登録済みの列マッピングを使用します。回答ファイルの列のみ確認してください。
+      </div>
+    </div>
+    <h6 class="col-12 fw-bold text-muted mt-2">回答ファイルの列</h6>
+    ${buildAnsMapping(data.a_columns)}`;
+  } else {
+    const qLast = data.q_columns.length - 1;
+    mf.innerHTML = `
+      <h6 class="col-12 fw-bold text-muted">問題ファイルの列</h6>
+      ${buildSelect('q_id','問題ID列', data.q_columns, 0)}
+      ${buildSelect('q_text','問題文列', data.q_columns, 1)}
+      ${buildSelect('q_type','問題種別列', data.q_columns, 2)}
+      ${buildSelect('q_genre','対象ジャンル列', data.q_columns, 3)}
+      ${buildSelect('q_rubric','採点基準列', data.q_columns, qLast)}
+      <div class="col-12">
+        <label class="form-label small fw-bold">コンピテンシー列（複数選択）
+          <span class="text-muted fw-normal">— ○印が入っている列をすべて選択</span>
+        </label>
+        <select class="form-select form-select-sm" data-key="competency_cols" multiple size="5">
+          ${data.q_columns.map(c => `<option value="${c}">${c}</option>`).join('')}
+        </select>
+        <div class="form-text">Ctrl（Mac: ⌘）クリックで複数選択。未選択の場合は自動検出します。</div>
+      </div>
+      <h6 class="col-12 fw-bold text-muted mt-2">回答ファイルの列</h6>
+      ${buildSelect('a_id','受験者ID列', data.a_columns, 0)}
+      ${buildSelect('a_name','氏名列', data.a_columns, 1)}
+      ${buildSelect('a_dept','所属部署列', data.a_columns, 2)}
+      ${buildSelect('a_genre','ジャンル列', data.a_columns, 3)}
+    `;
+  }
+  document.getElementById('mappingSection').classList.remove('d-none');
+}
+
+function buildAnsMapping(cols) {
+  return `<div class="col-md-3">${buildSelectInner('a_id','受験者ID列', cols, 0)}</div>
+    <div class="col-md-3">${buildSelectInner('a_name','氏名列', cols, 1)}</div>
+    <div class="col-md-3">${buildSelectInner('a_dept','所属部署列', cols, 2)}</div>
+    <div class="col-md-3">${buildSelectInner('a_genre','ジャンル列', cols, 3)}</div>`;
+}
+function buildSelectInner(key, label, cols, defaultIdx) {
+  const opts = cols.map((c, i) =>
+    `<option value="${c}" ${i === defaultIdx ? 'selected' : ''}>${c}</option>`).join('');
+  return `<label class="form-label small fw-bold">${label}</label>
+    <select class="form-select form-select-sm" data-key="${key}">${opts}</select>`;
+}
+
+function buildSelect(key, label, cols, defaultIdx) {
+  const opts = cols.map((c, i) =>
+    `<option value="${c}" ${i === defaultIdx ? 'selected' : ''}>${c}</option>`).join('');
+  return `<div class="col-md-4">
+    <label class="form-label small fw-bold">${label}</label>
+    <select class="form-select form-select-sm" data-key="${key}">${opts}</select>
+  </div>`;
+}
+
+document.getElementById('gradeBtn').addEventListener('click', async () => {
+  const mapping = {};
+  document.querySelectorAll('[data-key]').forEach(el => {
+    if (el.multiple) {
+      mapping[el.dataset.key] = Array.from(el.selectedOptions).map(o => o.value);
+    } else {
+      mapping[el.dataset.key] = el.value;
+    }
+  });
+  document.getElementById('mappingSection').classList.add('d-none');
+  document.getElementById('progressSection').classList.remove('d-none');
+  try {
+    const res = await fetch('/grade', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sessionId, column_mapping: mapping })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      document.getElementById('progressSection').classList.add('d-none');
+      showError(data.error + (data.detail ? '<br><pre class="small mt-2">' + data.detail + '</pre>' : ''));
+      return;
+    }
+    window.location.href = `/results/${sessionId}`;
+  } catch(e) {
+    document.getElementById('progressSection').classList.add('d-none');
+    showError('採点エラー: ' + e.message);
+  }
+});
+
+function setLoading(on) {
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = on;
+  btn.innerHTML = on
+    ? '<span class="spinner-border spinner-border-sm me-2"></span>読み込み中...'
+    : '<i class="bi bi-cloud-arrow-up me-2"></i>アップロードして確認する';
+}
+function showError(msg) {
+  const el = document.getElementById('errorSection');
+  el.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-2"></i>' + msg;
+  el.classList.remove('d-none');
+}
+function hideError() { document.getElementById('errorSection').classList.add('d-none'); }
+</script>
+{% endblock %}
